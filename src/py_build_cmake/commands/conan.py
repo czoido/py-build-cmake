@@ -4,6 +4,7 @@ import contextlib
 import logging
 import os
 import shlex
+import shutil
 import textwrap
 import types
 from copy import deepcopy
@@ -473,13 +474,94 @@ class ConanCMaker(Builder):
         assert self.conanfile is not None
         cmake = conan.tools.cmake.CMake(self.conanfile)
         configs = self.build_settings.configs or [None]
+        
+        shared_libs_copied = False
         for config in configs:
             for component in self.install_settings.components:
+                # Copy shared dependencies before installing stubs
+                # so pybind11-stubgen can load the native modules
+                if component == "python_stubs" and not shared_libs_copied:
+                    self._copy_shared_dependencies_to_staging()
+                    shared_libs_copied = True
+                
                 cmake.install(
                     build_type=config,
                     component=component,
                     cli_args=self.install_settings.args,
                 )
+
+    def _copy_shared_dependencies_to_staging(self):
+        """Copy shared libraries from Conan dependencies to the staging directory.
+        
+        This is needed for pybind11-stubgen to be able to import native modules
+        that depend on shared libraries during the install phase.
+        """
+        if self.install_settings.prefix is None:
+            logger.debug("DEBUG: No install prefix set, skipping shared lib copy")
+            return
+        
+        staging_dir = self.install_settings.prefix
+        # The module destination - use the module name from package_info
+        module_dest = staging_dir / self.package_info.module_name
+        
+        print(f"\n{'='*80}")
+        print(f"DEBUG: Copying shared dependencies to staging")
+        print(f"DEBUG: staging_dir = {staging_dir}")
+        print(f"DEBUG: module_dest = {module_dest}")
+        print(f"{'='*80}")
+        
+        module_dest.mkdir(parents=True, exist_ok=True)
+        
+        # Determine shared library patterns based on OS
+        if self.plat.os_name == "mac":
+            patterns = ["*.dylib"]
+        elif self.plat.os_name == "linux":
+            patterns = ["*.so", "*.so.*"]
+        else:  # Windows
+            patterns = ["*.dll"]
+        
+        print(f"DEBUG: Looking for patterns: {patterns}")
+        print(f"DEBUG: Platform: {self.plat.os_name}")
+        
+        copied_count = 0
+        
+        # Iterate over all host dependencies
+        assert self.conanfile is not None
+        print(f"DEBUG: Checking dependencies...")
+        
+        for req, dep in self.conanfile.dependencies.host.items():
+            dep_name = req.ref.name
+            package_folder = Path(dep.package_folder)
+            cpp_info = dep.cpp_info
+            
+            print(f"DEBUG: Dependency '{dep_name}':")
+            print(f"DEBUG:   package_folder = {package_folder}")
+            print(f"DEBUG:   libdirs = {cpp_info.libdirs}")
+            
+            # Get library directories
+            for libdir in cpp_info.libdirs:
+                libdir_path = package_folder / libdir
+                print(f"DEBUG:   Checking libdir: {libdir_path}")
+                
+                if not libdir_path.exists():
+                    print(f"DEBUG:     -> does not exist, skipping")
+                    continue
+                
+                # Find shared libraries
+                for pattern in patterns:
+                    for lib in libdir_path.glob(pattern):
+                        dest = module_dest / lib.name
+                        print(f"DEBUG:     Found: {lib.name}")
+                        
+                        if not dest.exists():
+                            print(f"DEBUG:       -> Copying to {dest}")
+                            shutil.copy2(lib, dest)
+                            copied_count += 1
+                        else:
+                            print(f"DEBUG:       -> Already exists at {dest}")
+        
+        print(f"DEBUG: Copied {copied_count} shared libraries")
+        print(f"{'='*80}\n")
 
     def get_build_environment(self):
         assert self.buildenv is not None

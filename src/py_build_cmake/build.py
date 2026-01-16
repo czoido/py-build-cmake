@@ -265,6 +265,7 @@ class _BuildBackend:
         wheel_cfg = _BuildBackend.get_wheel_config(self.plat, cfg)
         for idx, cmkcfg in self.get_builder_configs(self.plat, cfg).items():
             has_build_step = True
+            print("------>>> instance builder")
             builder = cmkcfg.get_builder(
                 paths.source_dir,
                 paths.staging_dir,
@@ -284,6 +285,7 @@ class _BuildBackend:
 
         # Generate .pyi stubs (for the Python files only)
         if cfg.stubgen is not None and not editable:
+            print("----->>>>", paths, module, cfg.stubgen)
             self.generate_stubs(paths, module, cfg.stubgen)
 
         # Create wheel

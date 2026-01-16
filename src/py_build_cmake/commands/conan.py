@@ -113,6 +113,7 @@ class ConanCMaker(Builder):
         runner: CommandRunner,
     ):
         super().__init__(plat, package_info, package_tags, python_settings, runner)
+        print("------>>> init Conan Builder")
         self.conan_settings = conan_settings
         self.cmake_settings = cmake_settings
         self.conf_settings = conf_settings
@@ -471,6 +472,15 @@ class ConanCMaker(Builder):
             )
 
     def install(self):
+        print("----------->>>>>", "CONAN INSTALL STEP")
+        print("----------->>>>>", "CONAN INSTALL STEP")
+        print("----------->>>>>", "CONAN INSTALL STEP")
+        print("----------->>>>>", "CONAN INSTALL STEP")
+        print("----------->>>>>", "CONAN INSTALL STEP")
+        print("----------->>>>>", "CONAN INSTALL STEP")
+        print("----------->>>>>", "CONAN INSTALL STEP")
+        print("----------->>>>>", "CONAN INSTALL STEP")
+        print("----------->>>>>", "CONAN INSTALL STEP")
         assert self.conanfile is not None
         cmake = conan.tools.cmake.CMake(self.conanfile)
         configs = self.build_settings.configs or [None]
